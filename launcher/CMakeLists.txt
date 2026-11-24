@@ -159,6 +159,8 @@ set(LAUNCH_SOURCES
     launch/steps/PrintServers.h
     launch/LaunchStep.cpp
     launch/LaunchStep.h
+    launch/LaunchPipelineBuilder.cpp
+    launch/LaunchPipelineBuilder.h
     launch/LaunchTask.cpp
     launch/LaunchTask.h
     launch/LogModel.cpp
@@ -411,6 +413,22 @@ set(SETTINGS_SOURCES
     settings/Setting.h
     settings/SettingsObject.cpp
     settings/SettingsObject.h
+)
+
+set(SERVICE_SOURCES
+    # Narrow service contracts (R1.1) and wrappers over existing objects
+    services/LauncherSettings.h
+    services/SettingsObjectLauncherSettings.h
+    services/SettingsObjectLauncherSettings.cpp
+    services/NetworkContext.h
+    services/SharedNetworkContext.h
+    services/SharedNetworkContext.cpp
+    services/InstanceCatalog.h
+    services/InstanceListCatalog.h
+    services/InstanceListCatalog.cpp
+    services/AccountService.h
+    services/AccountListService.h
+    services/AccountListService.cpp
 )
 
 set(JAVA_SOURCES
@@ -754,6 +772,7 @@ set(LOGIC_SOURCES
     ${SCREENSHOTS_SOURCES}
     ${TASKS_SOURCES}
     ${SETTINGS_SOURCES}
+    ${SERVICE_SOURCES}
     ${JAVA_SOURCES}
     ${TRANSLATIONS_SOURCES}
     ${TOOLS_SOURCES}

@@ -112,6 +112,11 @@
 #include "icons/IconList.h"
 #include "net/HttpMetaCache.h"
 
+#include "services/AccountListService.h"
+#include "services/InstanceListCatalog.h"
+#include "services/SettingsObjectLauncherSettings.h"
+#include "services/SharedNetworkContext.h"
+
 #include "updater/ExternalUpdater.h"
 
 #include "tools/JProfiler.h"
@@ -1042,6 +1047,17 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         qInfo() << "<> Cache initialized.";
     }
 
+    // Wire narrow service facades over Application-owned backing objects.
+    // Wrappers hold non-owning pointers; they must not outlive the members above.
+    // Existing settings()/network()/instances()/accounts() accessors stay unchanged.
+    {
+        m_launcherSettings = std::make_unique<SettingsObjectLauncherSettings>(m_settings.get(), m_playtimeSettings.get());
+        m_networkContext = std::make_unique<SharedNetworkContext>(m_network.get(), m_metacache.get(), m_settings.get());
+        m_instanceCatalog = std::make_unique<InstanceListCatalog>(m_instances.get());
+        m_accountService = std::make_unique<AccountListService>(m_accounts.get());
+        qInfo() << "<> Service interfaces wired.";
+    }
+
     // load translations
     {
         m_translations.reset(new TranslationsModel("translations"));
@@ -1689,7 +1705,7 @@ MainWindow* Application::showMainWindow(bool minimized)
         m_mainWindow->raise();
         m_mainWindow->activateWindow();
     } else {
-        m_mainWindow = new MainWindow();
+        m_mainWindow = new MainWindow(launcherSettings(), instanceCatalog(), accountService(), networkContext());
         m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowState").toString().toUtf8()));
         m_mainWindow->restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowGeometry").toString().toUtf8()));
 
