@@ -265,9 +265,9 @@ void CreateInstanceCoordinatorTest::remembersPrefsWhenRequested()
 
     CreateInstanceCoordinator::CreateRequest request;
     request.task = creation;
-    request.rememberPrefs = true;
+    request.rememberPreferences = true;
     request.groupToRemember = QStringLiteral("Modpacks");
-    request.instDirToRemember = QStringLiteral("C:/instances");
+    request.instanceDirectoryToRemember = QStringLiteral("C:/instances");
 
     QCOMPARE(coordinator.createFromTask(request), CreateInstanceCoordinator::Outcome::Succeeded);
     QCOMPARE(m_settings->get(QStringLiteral("LastUsedGroupForNewInstance")).toString(), QStringLiteral("Modpacks"));
@@ -285,7 +285,7 @@ void CreateInstanceCoordinatorTest::skipsPrefsWhenNotRequested()
 
     CreateInstanceCoordinator::CreateRequest request;
     request.task = creation;
-    request.rememberPrefs = false;
+    request.rememberPreferences = false;
     request.groupToRemember = QStringLiteral("Modpacks");
 
     QCOMPARE(coordinator.createFromTask(request), CreateInstanceCoordinator::Outcome::Succeeded);

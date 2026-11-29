@@ -27,9 +27,8 @@
 class BaseInstance;
 
 /**
- * Pure UI hints derived from LaunchCoordinator outcomes, plus shared kill
- * semantics. Application and MainWindow both use these so show-window UX is
- * not buried inside Application::launch.
+ * Window hints derived from LaunchCoordinator outcomes.
+ * LaunchCoordinator::launch uses these so show-window UX stays out of Application.
  */
 namespace LaunchUiHints {
 
@@ -51,13 +50,5 @@ bool launchAccepted(LaunchCoordinator::LaunchOutcome outcome);
  */
 bool handleLaunchOutcome(LaunchCoordinator::LaunchOutcome outcome,
                          const std::function<void(const InstanceWindowHint&)>& onShowWindow);
-
-/**
- * Shared kill semantics previously in Application::kill:
- * - null / not-running → false (caller may log)
- * - running with no controller → true (legacy success)
- * - otherwise → coordinator abort result
- */
-bool killInstance(LaunchCoordinator* coordinator, ILaunchExtrasStore* extras, BaseInstance* instance);
 
 }  // namespace LaunchUiHints

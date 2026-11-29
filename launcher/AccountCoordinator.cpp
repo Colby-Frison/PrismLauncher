@@ -43,18 +43,23 @@ MinecraftAccountPtr AccountCoordinator::beginMicrosoftLogin(QWidget* parent)
     return m_microsoftLogin->newAccount(parent);
 }
 
+bool AccountCoordinator::canAddOfflineAccount() const
+{
+    return m_accounts && m_accounts->anyAccountIsValid();
+}
+
 AccountCoordinator::AddOutcome AccountCoordinator::beginOfflineLogin(MinecraftAccountPtr account)
 {
     if (!m_accounts || !account) {
         return AddOutcome::Rejected;
     }
-    if (!m_accounts->anyAccountIsValid()) {
+    if (!canAddOfflineAccount()) {
         return AddOutcome::RejectedMissingMicrosoftAccount;
     }
     if (m_offlineSessions) {
         m_offlineSessions->start(account);
     }
-    return addOfflineAccount(account);
+    return addAccount(account, false);
 }
 
 AccountCoordinator::AddOutcome AccountCoordinator::addAccount(MinecraftAccountPtr account, bool forceDefault)
@@ -78,7 +83,7 @@ AccountCoordinator::AddOutcome AccountCoordinator::addOfflineAccount(MinecraftAc
     if (!m_accounts || !account) {
         return AddOutcome::Rejected;
     }
-    if (!m_accounts->anyAccountIsValid()) {
+    if (!canAddOfflineAccount()) {
         return AddOutcome::RejectedMissingMicrosoftAccount;
     }
     return addAccount(account, false);

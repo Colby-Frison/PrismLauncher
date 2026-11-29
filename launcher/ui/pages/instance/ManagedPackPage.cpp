@@ -35,20 +35,7 @@ class ManagedPackTaskRunner final : public IInstanceTaskRunner {
 
     bool run(Task* stagedTask) override
     {
-        QObject::connect(stagedTask, &Task::failed, m_page, [page = m_page](const QString& reason) {
-            CustomMessageBox::selectable(page, page->tr("Error"), reason, QMessageBox::Critical)->show();
-        });
-        QObject::connect(stagedTask, &Task::succeeded, m_page, [page = m_page, stagedTask]() {
-            QStringList warnings = stagedTask->warnings();
-            if (warnings.count()) {
-                CustomMessageBox::selectable(page, page->tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
-            }
-        });
-
-        ProgressDialog loadDialog(m_page);
-        loadDialog.setSkipButton(true, m_page->tr("Abort"));
-        loadDialog.execWithTask(stagedTask);
-        return stagedTask && stagedTask->wasSuccessful();
+        return runModalTaskDialog(m_page, stagedTask, m_page->tr("Error"), m_page->tr("Warnings"), m_page->tr("Abort"));
     }
 
    private:

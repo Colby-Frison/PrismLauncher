@@ -47,9 +47,9 @@ CreateInstanceCoordinator::Outcome CreateInstanceCoordinator::createFromTask(con
         return Outcome::Rejected;
     }
 
-    if (request.rememberPrefs && m_settings) {
+    if (request.rememberPreferences && m_settings) {
         m_settings->set(QStringLiteral("LastUsedGroupForNewInstance"), request.groupToRemember);
-        m_settings->set(QStringLiteral("LastUsedInstDirForNewInstance"), request.instDirToRemember);
+        m_settings->set(QStringLiteral("LastUsedInstDirForNewInstance"), request.instanceDirectoryToRemember);
     }
 
     // wrapInstanceTask takes ownership of request.task (see InstanceStaging).

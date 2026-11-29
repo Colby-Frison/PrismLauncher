@@ -67,7 +67,7 @@ Wrappers do not introduce a second service locator. Do not replace `APPLICATION`
 | `themeManager()`, `currentCatChanged` signal | theme menu, theme/cat-pack folder actions, cat background | UI layer; stays with the app target (R7.3, #35) |
 | `icons()` | instance icon toolbar, icon-updated signal, icons folder | R1 follow-up (#1): needs an icon repository contract |
 | `javaPath()` | View Java Folder action | R1 follow-up (#1): candidate for `LauncherSettings` |
-| `profilers()` | Launch request profiler lookup in MainWindow | Application composition root |
+| `profilers()` | Launch request profiler lookup in `LaunchCoordinator::launch` | Application composition root |
 
 ## R2 ownership map (UI → coordinators → services)
 

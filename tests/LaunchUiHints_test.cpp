@@ -3,7 +3,7 @@
 // MainWindow stay thin presentation/wiring layers.
 //
 // Seam: LaunchUiHints free functions (instanceWindowHintFor, launchAccepted,
-// killInstance). Catches UX regressions when wiring MainWindow to the
+// LaunchCoordinator::kill). Catches UX regressions when wiring MainWindow to the
 // coordinator; misses full window lifecycle (still owned by Application).
 
 #include <QTest>
@@ -217,10 +217,10 @@ void LaunchUiHintsTest::killNullOrNotRunningFails()
     FakeRunningCounter running;
     LaunchCoordinator coordinator(&extras, &running, false);
 
-    QVERIFY(!LaunchUiHints::killInstance(&coordinator, &extras, nullptr));
+    QVERIFY(!coordinator.kill(nullptr));
 
     m_instance->setRunning(false);
-    QVERIFY(!LaunchUiHints::killInstance(&coordinator, &extras, m_instance.get()));
+    QVERIFY(!coordinator.kill(m_instance.get()));
 }
 
 void LaunchUiHintsTest::killRunningWithoutControllerSucceeds()
@@ -230,7 +230,7 @@ void LaunchUiHintsTest::killRunningWithoutControllerSucceeds()
     LaunchCoordinator coordinator(&extras, &running, false);
 
     m_instance->setRunning(true);
-    QVERIFY(LaunchUiHints::killInstance(&coordinator, &extras, m_instance.get()));
+    QVERIFY(coordinator.kill(m_instance.get()));
 }
 
 void LaunchUiHintsTest::killWithControllerUsesAbort()
@@ -245,11 +245,11 @@ void LaunchUiHintsTest::killWithControllerUsesAbort()
     extras.seedController(m_instance->id(), std::move(recording));
 
     m_instance->setRunning(true);
-    QVERIFY(LaunchUiHints::killInstance(&coordinator, &extras, m_instance.get()));
+    QVERIFY(coordinator.kill(m_instance.get()));
     QCOMPARE(raw->abortCalls, 1);
 
     raw->abortResult = false;
-    QVERIFY(!LaunchUiHints::killInstance(&coordinator, &extras, m_instance.get()));
+    QVERIFY(!coordinator.kill(m_instance.get()));
     QCOMPARE(raw->abortCalls, 2);
 }
 

@@ -134,32 +134,14 @@ class ApplicationLaunchExtrasStore final : public ILaunchExtrasStore {
    public:
     explicit ApplicationLaunchExtrasStore(Application* app) : m_app(app) {}
 
-    bool saveOpenWindow(const QString& instanceId) override
-    {
-        QMutexLocker locker(&m_app->m_instanceExtrasMutex);
-        auto& extras = m_app->m_instanceExtras[instanceId];
-        if (extras.window && !extras.window->saveAll()) {
-            return false;
-        }
-        return true;
-    }
+    bool saveOpenWindow(const QString& instanceId) override { return m_app->saveOpenInstanceWindow(instanceId); }
 
     void setController(const QString& instanceId, std::unique_ptr<LaunchController> controller) override
     {
-        QMutexLocker locker(&m_app->m_instanceExtrasMutex);
-        QObject::connect(controller.get(), &LaunchController::finished, m_app, &Application::controllerFinished);
-        m_app->m_instanceExtras[instanceId].controller = std::move(controller);
+        m_app->retainLaunchController(instanceId, std::move(controller));
     }
 
-    LaunchController* controller(const QString& instanceId) const override
-    {
-        QMutexLocker locker(&m_app->m_instanceExtrasMutex);
-        auto it = m_app->m_instanceExtras.find(instanceId);
-        if (it == m_app->m_instanceExtras.end()) {
-            return nullptr;
-        }
-        return it->second.controller.get();
-    }
+    LaunchController* controller(const QString& instanceId) const override { return m_app->launchControllerFor(instanceId); }
 
    private:
     Application* m_app = nullptr;
@@ -1700,7 +1682,10 @@ bool Application::launch(MinecraftInstance* instance,
 
 bool Application::kill(BaseInstance* instance)
 {
-    return LaunchUiHints::killInstance(m_launchCoordinator.get(), m_launchExtrasStore.get(), instance);
+    if (!m_launchCoordinator) {
+        return false;
+    }
+    return m_launchCoordinator->kill(instance);
 }
 
 void Application::closeCurrentWindow()
@@ -1798,7 +1783,7 @@ MainWindow* Application::showMainWindow(bool minimized)
         m_mainWindow->activateWindow();
     } else {
         m_mainWindow = new MainWindow(launcherSettings(), instanceCatalog(), accountService(), networkContext(), m_iconStore.get(),
-                                      launchCoordinator(), launchExtrasStore(), accountCoordinator(), m_windows.get(), metadataIndex(),
+                                      launchCoordinator(), accountCoordinator(), m_windows.get(), metadataIndex(),
                                       m_javaEnvironment.get());
         m_mainWindow->restoreState(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowState").toString().toUtf8()));
         m_mainWindow->restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("MainWindowGeometry").toString().toUtf8()));
@@ -1834,6 +1819,33 @@ ViewLogWindow* Application::showLogWindow()
 QWidget* Application::mainWindowWidget() const
 {
     return m_mainWindow;
+}
+
+bool Application::saveOpenInstanceWindow(const QString& instanceId)
+{
+    QMutexLocker locker(&m_instanceExtrasMutex);
+    auto& extras = m_instanceExtras[instanceId];
+    if (extras.window && !extras.window->saveAll()) {
+        return false;
+    }
+    return true;
+}
+
+void Application::retainLaunchController(const QString& instanceId, std::unique_ptr<LaunchController> controller)
+{
+    QMutexLocker locker(&m_instanceExtrasMutex);
+    QObject::connect(controller.get(), &LaunchController::finished, this, &Application::controllerFinished);
+    m_instanceExtras[instanceId].controller = std::move(controller);
+}
+
+LaunchController* Application::launchControllerFor(const QString& instanceId) const
+{
+    QMutexLocker locker(&m_instanceExtrasMutex);
+    auto it = m_instanceExtras.find(instanceId);
+    if (it == m_instanceExtras.end()) {
+        return nullptr;
+    }
+    return it->second.controller.get();
 }
 
 QWidget* Application::openInstanceWindow(MinecraftInstance* instance) const

@@ -71,7 +71,6 @@ class NetworkContext;
 class CreateInstanceCoordinator;
 class IInstanceTaskRunner;
 class LaunchCoordinator;
-class ILaunchExtrasStore;
 class AccountCoordinator;
 class IconStore;
 class JavaEnvironment;
@@ -93,8 +92,7 @@ class MainWindow : public QMainWindow {
                AccountService* accounts,
                NetworkContext* network,
                IconStore* icons,
-               LaunchCoordinator* launches,
-               ILaunchExtrasStore* launchExtras,
+               LaunchCoordinator* launchCoordinator,
                AccountCoordinator* accountCoordinator,
                LauncherWindows* windows,
                Meta::Index* metadata,
@@ -274,7 +272,6 @@ class MainWindow : public QMainWindow {
     NetworkContext* m_network;
     IconStore* m_icons = nullptr;
     LaunchCoordinator* m_launchCoordinator = nullptr;
-    ILaunchExtrasStore* m_launchExtras = nullptr;
     AccountCoordinator* m_accountCoordinator = nullptr;
     LauncherWindows* m_windows = nullptr;
     Meta::Index* m_metadata = nullptr;

@@ -77,6 +77,9 @@ class AccountCoordinator : public QObject {
      */
     AddOutcome addOfflineAccount(MinecraftAccountPtr account);
 
+    /** True when a valid Microsoft account is present, so an offline account may be added. */
+    bool canAddOfflineAccount() const;
+
     /**
      * Run Microsoft login, then add the account. Rejected when login is cancelled.
      * forceDefault matches the setup wizard, which makes the new account the default.

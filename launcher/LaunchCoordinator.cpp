@@ -18,6 +18,7 @@
 
 #include "LaunchCoordinator.h"
 
+#include <QDebug>
 #include <QMetaObject>
 
 #include "LaunchUiHints.h"
@@ -136,7 +137,17 @@ bool LaunchCoordinator::launch(MinecraftInstance* instance,
 
 bool LaunchCoordinator::kill(BaseInstance* instance)
 {
-    return LaunchUiHints::killInstance(this, m_extras, instance);
+    if (!instance || !instance->isRunning()) {
+        if (instance) {
+            qWarning() << "Attempted to kill instance" << instance->id() << ", which isn't running.";
+        }
+        return false;
+    }
+    // Preserve prior UX: running with no controller still reports success.
+    if (m_extras && m_extras->controller(instance->id())) {
+        return requestKill(instance);
+    }
+    return true;
 }
 
 const QMap<QString, std::shared_ptr<BaseProfilerFactory>>& LaunchCoordinator::profilers() const

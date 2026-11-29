@@ -53,8 +53,8 @@ class CreateInstanceCoordinator {
     struct CreateRequest {
         InstanceTask* task = nullptr;
         QString groupToRemember;
-        QString instDirToRemember;
-        bool rememberPrefs = false;
+        QString instanceDirectoryToRemember;
+        bool rememberPreferences = false;
     };
 
     CreateInstanceCoordinator(InstanceCatalog* catalog, LauncherSettings* settings, IInstanceTaskRunner* runner);
@@ -63,7 +63,7 @@ class CreateInstanceCoordinator {
     QString resolveInitialGroup(const QString& preferredGroup) const;
 
     /**
-     * Optionally persist last-used create prefs, wrap the InstanceTask for
+     * Optionally persist last-used create preferences, wrap the InstanceTask for
      * staging/commit, and run it. Takes ownership of request.task (deletes on
      * reject if wrap fails; otherwise ownership moves into the staged Task).
      */

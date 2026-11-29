@@ -20,41 +20,44 @@
 
 #include <QDebug>
 
-#include "BaseInstance.h"
-
 namespace LaunchUiHints {
 
-InstanceWindowHint instanceWindowHintFor(LaunchCoordinator::LaunchOutcome outcome)
-{
+struct PresentedOutcome {
     InstanceWindowHint hint;
+    bool accepted = false;
+};
+
+PresentedOutcome presentOutcome(LaunchCoordinator::LaunchOutcome outcome)
+{
+    PresentedOutcome presented;
     switch (outcome) {
         case LaunchCoordinator::LaunchOutcome::ShowConsoleBecauseRunning:
-            hint.open = true;
-            hint.page = QStringLiteral("console");
+            presented.hint.open = true;
+            presented.hint.page = QStringLiteral("console");
+            presented.accepted = true;
             break;
         case LaunchCoordinator::LaunchOutcome::ShowInstanceBecauseEditable:
-            hint.open = true;
+            presented.hint.open = true;
+            presented.accepted = true;
             break;
         case LaunchCoordinator::LaunchOutcome::Started:
+            presented.accepted = true;
+            break;
         case LaunchCoordinator::LaunchOutcome::BlockedByUpdate:
         case LaunchCoordinator::LaunchOutcome::Rejected:
             break;
     }
-    return hint;
+    return presented;
+}
+
+InstanceWindowHint instanceWindowHintFor(LaunchCoordinator::LaunchOutcome outcome)
+{
+    return presentOutcome(outcome).hint;
 }
 
 bool launchAccepted(LaunchCoordinator::LaunchOutcome outcome)
 {
-    switch (outcome) {
-        case LaunchCoordinator::LaunchOutcome::Started:
-        case LaunchCoordinator::LaunchOutcome::ShowConsoleBecauseRunning:
-        case LaunchCoordinator::LaunchOutcome::ShowInstanceBecauseEditable:
-            return true;
-        case LaunchCoordinator::LaunchOutcome::BlockedByUpdate:
-        case LaunchCoordinator::LaunchOutcome::Rejected:
-            return false;
-    }
-    return false;
+    return presentOutcome(outcome).accepted;
 }
 
 bool handleLaunchOutcome(LaunchCoordinator::LaunchOutcome outcome,
@@ -68,24 +71,6 @@ bool handleLaunchOutcome(LaunchCoordinator::LaunchOutcome outcome,
         onShowWindow(windowHint);
     }
     return launchAccepted(outcome);
-}
-
-bool killInstance(LaunchCoordinator* coordinator, ILaunchExtrasStore* extras, BaseInstance* instance)
-{
-    if (!instance || !instance->isRunning()) {
-        if (instance) {
-            qWarning() << "Attempted to kill instance" << instance->id() << ", which isn't running.";
-        }
-        return false;
-    }
-    if (!coordinator) {
-        return false;
-    }
-    // Preserve prior UX: running with no controller still reports success.
-    if (extras && extras->controller(instance->id())) {
-        return coordinator->requestKill(instance);
-    }
-    return true;
 }
 
 }  // namespace LaunchUiHints

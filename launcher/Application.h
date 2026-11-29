@@ -336,7 +336,11 @@ class Application : public QApplication {
     std::unique_ptr<OfflineSessionStarter> m_offlineSessions;
     std::unique_ptr<AccountCoordinator> m_accountCoordinator;
 
-    // Launch orchestration (R2). Adapters access InstanceXtras; coordinator after them.
+    // Launch orchestration (R2). The extras store calls these; it does not touch the map.
+    bool saveOpenInstanceWindow(const QString& instanceId);
+    void retainLaunchController(const QString& instanceId, std::unique_ptr<LaunchController> controller);
+    LaunchController* launchControllerFor(const QString& instanceId) const;
+
     friend class ApplicationLaunchExtrasStore;
     friend class ApplicationRunningInstanceCounter;
     std::unique_ptr<ILaunchExtrasStore> m_launchExtrasStore;

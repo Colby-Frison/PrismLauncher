@@ -43,7 +43,6 @@
 #include "BuildConfig.h"
 #include "FileSystem.h"
 #include "LaunchCoordinator.h"
-#include "LaunchUiHints.h"
 
 #include "MainWindow.h"
 #include "LaunchCoordinator.h"
@@ -175,8 +174,7 @@ MainWindow::MainWindow(LauncherSettings* settings,
                        AccountService* accounts,
                        NetworkContext* network,
                        IconStore* icons,
-                       LaunchCoordinator* launches,
-                       ILaunchExtrasStore* launchExtras,
+                       LaunchCoordinator* launchCoordinator,
                        AccountCoordinator* accountCoordinator,
                        LauncherWindows* windows,
                        Meta::Index* metadata,
@@ -189,8 +187,7 @@ MainWindow::MainWindow(LauncherSettings* settings,
     , m_accounts(accounts)
     , m_network(network)
     , m_icons(icons)
-    , m_launchCoordinator(launches)
-    , m_launchExtras(launchExtras)
+    , m_launchCoordinator(launchCoordinator)
     , m_accountCoordinator(accountCoordinator)
     , m_windows(windows)
     , m_metadata(metadata)
@@ -930,18 +927,7 @@ void MainWindow::updateCatState()
 
 bool MainWindow::runModalTask(Task* task)
 {
-    connect(task, &Task::failed, this,
-            [this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
-    connect(task, &Task::succeeded, this, [this, task]() {
-        QStringList warnings = task->warnings();
-        if (warnings.count()) {
-            CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
-        }
-    });
-    ProgressDialog loadDialog(this);
-    loadDialog.setSkipButton(true, tr("Abort"));
-    loadDialog.execWithTask(task);
-    return task && task->wasSuccessful();
+    return runModalTaskDialog(this, task, tr("Error"), tr("Warnings"), tr("Abort"));
 }
 
 void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask)
@@ -996,9 +982,9 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
 
     CreateInstanceCoordinator::CreateRequest request;
     request.task = creationTask;
-    request.rememberPrefs = true;
+    request.rememberPreferences = true;
     request.groupToRemember = newInstDlg.instGroup();
-    request.instDirToRemember = newInstDlg.instDir();
+    request.instanceDirectoryToRemember = newInstDlg.instDir();
     m_createInstances->createFromTask(request);
 }
 
@@ -1725,7 +1711,10 @@ bool MainWindow::requestLaunch(MinecraftInstance* instance, LaunchMode mode)
 
 bool MainWindow::requestKill(BaseInstance* instance)
 {
-    return LaunchUiHints::killInstance(m_launchCoordinator, m_launchExtras, instance);
+    if (!m_launchCoordinator) {
+        return false;
+    }
+    return m_launchCoordinator->kill(instance);
 }
 
 void MainWindow::on_actionCreateInstanceShortcut_triggered()
