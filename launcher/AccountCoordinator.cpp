@@ -18,9 +18,43 @@
 
 #include "AccountCoordinator.h"
 
-AccountCoordinator::AccountCoordinator(AccountService* accounts, QObject* parent)
-    : QObject(parent), m_accounts(accounts)
+AccountCoordinator::AccountCoordinator(AccountService* accounts,
+                                         MicrosoftAccountLogin* microsoftLogin,
+                                         OfflineSessionStarter* offlineSessions,
+                                         QObject* parent)
+    : QObject(parent), m_accounts(accounts), m_microsoftLogin(microsoftLogin), m_offlineSessions(offlineSessions)
 {
+}
+
+AccountCoordinator::AddOutcome AccountCoordinator::addMicrosoftAccount(QWidget* parent, bool forceDefault)
+{
+    auto account = beginMicrosoftLogin(parent);
+    if (!account) {
+        return AddOutcome::Rejected;
+    }
+    return addAccount(account, forceDefault);
+}
+
+MinecraftAccountPtr AccountCoordinator::beginMicrosoftLogin(QWidget* parent)
+{
+    if (!m_microsoftLogin) {
+        return nullptr;
+    }
+    return m_microsoftLogin->newAccount(parent);
+}
+
+AccountCoordinator::AddOutcome AccountCoordinator::beginOfflineLogin(MinecraftAccountPtr account)
+{
+    if (!m_accounts || !account) {
+        return AddOutcome::Rejected;
+    }
+    if (!m_accounts->anyAccountIsValid()) {
+        return AddOutcome::RejectedMissingMicrosoftAccount;
+    }
+    if (m_offlineSessions) {
+        m_offlineSessions->start(account);
+    }
+    return addOfflineAccount(account);
 }
 
 AccountCoordinator::AddOutcome AccountCoordinator::addAccount(MinecraftAccountPtr account, bool forceDefault)

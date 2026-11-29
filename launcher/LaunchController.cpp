@@ -45,7 +45,6 @@
 #include "net/NetUtils.h"
 #include "ui/InstanceWindow.h"
 #include "ui/dialogs/CustomMessageBox.h"
-#include "ui/dialogs/MSALoginDialog.h"
 #include "ui/dialogs/ProfileSelectDialog.h"
 #include "ui/dialogs/ProfileSetupDialog.h"
 #include "ui/dialogs/ProgressDialog.h"
@@ -346,12 +345,10 @@ bool LaunchController::reauthenticateAccount(const MinecraftAccountPtr& account,
         QMessageBox::StandardButton::Yes | QMessageBox::StandardButton::No, QMessageBox::StandardButton::Yes);
     if (button == QMessageBox::StandardButton::Yes) {
         if (account->accountType() == AccountType::MSA) {
-            auto newAccount = MSALoginDialog::newAccount(m_parentWidget);
+            auto newAccount = m_accountCoordinator ? m_accountCoordinator->beginMicrosoftLogin(m_parentWidget) : nullptr;
 
             if (newAccount != nullptr) {
-                if (m_accountCoordinator) {
-                    m_accountCoordinator->replaceAccount(account, newAccount);
-                }
+                m_accountCoordinator->replaceAccount(account, newAccount);
 
                 if (m_accountToUse == account) {
                     m_accountToUse = nullptr;

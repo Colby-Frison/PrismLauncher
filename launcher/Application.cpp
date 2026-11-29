@@ -43,6 +43,7 @@
 #include "Application.h"
 #include "LaunchController.h"
 #include "LaunchCoordinator.h"
+#include "ui/dialogs/MSALoginDialog.h"
 #include "java/JavaInstallList.h"
 #include "services/JavaEnvironment.h"
 #include "services/LauncherWindows.h"
@@ -365,6 +366,29 @@ class ApplicationWindows final : public LauncherWindows {
     void showInstanceWindow(MinecraftInstance* instance, const QString& page) override { m_app->showInstanceWindow(instance, page); }
     void showLogWindow() override { m_app->showLogWindow(); }
     void showGlobalSettings(QWidget* parent, const QString& page) override { m_app->ShowGlobalSettings(parent, page); }
+    QWidget* instanceWindow(MinecraftInstance* instance) const override { return m_app->openInstanceWindow(instance); }
+    QWidget* mainWindow() const override { return m_app->mainWindowWidget(); }
+
+   private:
+    Application* m_app;
+};
+
+class DialogMicrosoftAccountLogin final : public MicrosoftAccountLogin {
+   public:
+    MinecraftAccountPtr newAccount(QWidget* parent) override { return MSALoginDialog::newAccount(parent); }
+};
+
+class ApplicationOfflineSession final : public OfflineSessionStarter {
+   public:
+    explicit ApplicationOfflineSession(Application* app) : m_app(app) {}
+
+    void start(MinecraftAccountPtr account) override
+    {
+        if (!account) {
+            return;
+        }
+        account->login(m_app->authContext())->start();
+    }
 
    private:
     Application* m_app;
@@ -1149,7 +1173,10 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
     {
         m_accounts.reset(new AccountList(authContext(), this));
         m_accountService = std::make_unique<AccountListService>(m_accounts.get());
-        m_accountCoordinator = std::make_unique<AccountCoordinator>(m_accountService.get());
+        m_microsoftLogin = std::make_unique<DialogMicrosoftAccountLogin>();
+        m_offlineSessions = std::make_unique<ApplicationOfflineSession>(this);
+        m_accountCoordinator =
+            std::make_unique<AccountCoordinator>(m_accountService.get(), m_microsoftLogin.get(), m_offlineSessions.get());
         // Keep legacy Application::oauthReplyRecieved listeners working while UI
         // delivers callbacks through the coordinator.
         connect(m_accountCoordinator.get(), &AccountCoordinator::oauthReplyReceived, this, &Application::oauthReplyRecieved);
@@ -1668,28 +1695,7 @@ bool Application::launch(MinecraftInstance* instance,
         return false;
     }
 
-    LaunchCoordinator::LaunchRequest request;
-    request.instance = instance;
-    request.mode = mode;
-    request.targetToJoin = std::move(targetToJoin);
-    request.accountToUse = std::move(accountToUse);
-    request.offlineName = offlineName;
-    request.profiler = profilers().value(instance->settings()->get("Profiler").toString(), nullptr).get();
-
-    {
-        QMutexLocker locker(&m_instanceExtrasMutex);
-        auto& extras = m_instanceExtras[instance->id()];
-        if (extras.window) {
-            request.parentWidget = extras.window;
-        } else if (m_mainWindow) {
-            request.parentWidget = m_mainWindow;
-        }
-    }
-
-    const auto outcome = m_launchCoordinator->requestLaunch(request);
-    return LaunchUiHints::handleLaunchOutcome(outcome, [this, instance](const LaunchUiHints::InstanceWindowHint& hint) {
-        showInstanceWindow(instance, hint.page);
-    });
+    return m_launchCoordinator->launch(instance, mode, std::move(targetToJoin), std::move(accountToUse), offlineName);
 }
 
 bool Application::kill(BaseInstance* instance)
@@ -1823,6 +1829,24 @@ ViewLogWindow* Application::showLogWindow()
         m_openWindows++;
     }
     return m_viewLogWindow;
+}
+
+QWidget* Application::mainWindowWidget() const
+{
+    return m_mainWindow;
+}
+
+QWidget* Application::openInstanceWindow(MinecraftInstance* instance) const
+{
+    if (!instance) {
+        return nullptr;
+    }
+    QMutexLocker locker(&m_instanceExtrasMutex);
+    auto it = m_instanceExtras.find(instance->id());
+    if (it == m_instanceExtras.end()) {
+        return nullptr;
+    }
+    return it->second.window;
 }
 
 InstanceWindow* Application::showInstanceWindow(MinecraftInstance* instance, const QString& page)

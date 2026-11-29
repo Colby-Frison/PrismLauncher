@@ -118,6 +118,13 @@ bool LaunchCoordinator::launch(MinecraftInstance* instance,
     if (m_profilers) {
         request.profiler = m_profilers->value(instance->settings()->get("Profiler").toString(), nullptr).get();
     }
+    if (m_windows) {
+        if (QWidget* instanceWindow = m_windows->instanceWindow(instance)) {
+            request.parentWidget = instanceWindow;
+        } else {
+            request.parentWidget = m_windows->mainWindow();
+        }
+    }
 
     const auto outcome = requestLaunch(request);
     return LaunchUiHints::handleLaunchOutcome(outcome, [this, instance](const LaunchUiHints::InstanceWindowHint& hint) {

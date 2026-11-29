@@ -24,11 +24,31 @@
 #include "minecraft/auth/MinecraftAccount.h"
 #include "services/AccountService.h"
 
+class QWidget;
+
 /**
- * Owns account add / refresh / default / OAuth-callback sequencing without UI.
+ * Starts a Microsoft login dialog. UI owns the dialog; the coordinator owns when it runs.
+ */
+class MicrosoftAccountLogin {
+   public:
+    virtual ~MicrosoftAccountLogin() = default;
+    virtual MinecraftAccountPtr newAccount(QWidget* parent) = 0;
+};
+
+/**
+ * Starts the offline account session task. The coordinator decides when that task runs.
+ */
+class OfflineSessionStarter {
+   public:
+    virtual ~OfflineSessionStarter() = default;
+    virtual void start(MinecraftAccountPtr account) = 0;
+};
+
+/**
+ * Owns account add / refresh / login / default / OAuth-callback sequencing.
  *
- * UI gathers credentials (login dialogs, offline name) and delegates mutation
- * and policy here. Compatible with R1 AccountService injection.
+ * Microsoft login and the offline session start here. UI still collects the
+ * offline name and presents warnings. Compatible with R1 AccountService injection.
  */
 class AccountCoordinator : public QObject {
     Q_OBJECT
@@ -40,7 +60,10 @@ class AccountCoordinator : public QObject {
         RejectedMissingMicrosoftAccount,
     };
 
-    explicit AccountCoordinator(AccountService* accounts, QObject* parent = nullptr);
+    explicit AccountCoordinator(AccountService* accounts,
+                                MicrosoftAccountLogin* microsoftLogin = nullptr,
+                                OfflineSessionStarter* offlineSessions = nullptr,
+                                QObject* parent = nullptr);
 
     /**
      * Add an already-authenticated account (e.g. after MSA login dialog).
@@ -53,6 +76,21 @@ class AccountCoordinator : public QObject {
      * account that owns Minecraft (same gate as the accounts page).
      */
     AddOutcome addOfflineAccount(MinecraftAccountPtr account);
+
+    /**
+     * Run Microsoft login, then add the account. Rejected when login is cancelled.
+     * forceDefault matches the setup wizard, which makes the new account the default.
+     */
+    AddOutcome addMicrosoftAccount(QWidget* parent, bool forceDefault = false);
+
+    /** Run Microsoft login and return the account. Does not change the account list. */
+    MinecraftAccountPtr beginMicrosoftLogin(QWidget* parent);
+
+    /**
+     * Start the offline session, then add the account.
+     * Does not start the session when no valid Microsoft account owns Minecraft.
+     */
+    AddOutcome beginOfflineLogin(MinecraftAccountPtr account);
 
     void refreshAccount(MinecraftAccountPtr account);
     void setDefaultAccount(MinecraftAccountPtr account);
@@ -76,4 +114,6 @@ class AccountCoordinator : public QObject {
 
    private:
     AccountService* m_accounts = nullptr;
+    MicrosoftAccountLogin* m_microsoftLogin = nullptr;
+    OfflineSessionStarter* m_offlineSessions = nullptr;
 };

@@ -113,6 +113,8 @@ class Index;
 
 class JavaEnvironment;
 class LauncherWindows;
+class MicrosoftAccountLogin;
+class OfflineSessionStarter;
 
 class Application : public QApplication {
     Q_OBJECT
@@ -241,6 +243,9 @@ class Application : public QApplication {
     bool openJsonEditor(const QString& filename);
 
     InstanceWindow* showInstanceWindow(MinecraftInstance* instance, const QString& page = QString());
+    /** Already-open instance window, or nullptr. Does not create a window. */
+    QWidget* openInstanceWindow(MinecraftInstance* instance) const;
+    QWidget* mainWindowWidget() const;
     MainWindow* showMainWindow(bool minimized = false);
     ViewLogWindow* showLogWindow();
 
@@ -327,6 +332,8 @@ class Application : public QApplication {
     std::unique_ptr<OAuthCallbackRelay> m_oauthCallbacks;
     std::unique_ptr<InstanceCatalog> m_instanceCatalog;
     std::unique_ptr<AccountService> m_accountService;
+    std::unique_ptr<MicrosoftAccountLogin> m_microsoftLogin;
+    std::unique_ptr<OfflineSessionStarter> m_offlineSessions;
     std::unique_ptr<AccountCoordinator> m_accountCoordinator;
 
     // Launch orchestration (R2). Adapters access InstanceXtras; coordinator after them.

@@ -5,6 +5,9 @@
 #include <QTest>
 #include <QVariantMap>
 #include <QVector>
+#include <QWidget>
+
+#include <cstdint>
 
 #include <memory>
 
@@ -116,6 +119,32 @@ class FakeAccountService : public AccountService {
     }
 };
 
+class FakeOfflineSession : public OfflineSessionStarter {
+   public:
+    int calls = 0;
+    MinecraftAccountPtr last;
+
+    void start(MinecraftAccountPtr account) override
+    {
+        ++calls;
+        last = account;
+    }
+};
+
+class FakeMicrosoftLogin : public MicrosoftAccountLogin {
+   public:
+    MinecraftAccountPtr account;
+    QWidget* lastParent = nullptr;
+    int calls = 0;
+
+    MinecraftAccountPtr newAccount(QWidget* parent) override
+    {
+        ++calls;
+        lastParent = parent;
+        return account;
+    }
+};
+
 }  // namespace
 
 class AccountCoordinatorTest : public QObject {
@@ -138,6 +167,10 @@ class AccountCoordinatorTest : public QObject {
     void replaceAccountRestoresDefault();
     void replaceMissingAccountRejected();
     void oauthReplyIsDelivered();
+    void microsoftLoginAddsReturnedAccount();
+    void microsoftLoginCancelDoesNotAddAccount();
+    void offlineLoginStartsSessionAndAddsAccount();
+    void offlineLoginDoesNotStartWithoutValidMicrosoftAccount();
 
    private:
     std::unique_ptr<FakeAccountService> m_accounts;
@@ -327,6 +360,66 @@ void AccountCoordinatorTest::oauthReplyIsDelivered()
 
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.takeFirst().at(0).toMap(), payload);
+}
+
+void AccountCoordinatorTest::microsoftLoginAddsReturnedAccount()
+{
+    FakeMicrosoftLogin login;
+    login.account = MinecraftAccount::createBlankMSA();
+    AccountCoordinator coordinator(m_accounts.get(), &login);
+    auto* parent = reinterpret_cast<QWidget*>(static_cast<uintptr_t>(0x3000));
+
+    const auto outcome = coordinator.addMicrosoftAccount(parent);
+
+    QCOMPARE(outcome, AccountCoordinator::AddOutcome::AddedAndSetDefault);
+    QCOMPARE(login.calls, 1);
+    QCOMPARE(reinterpret_cast<uintptr_t>(login.lastParent), reinterpret_cast<uintptr_t>(parent));
+    QCOMPARE(m_accounts->count(), 1);
+    QCOMPARE(m_accounts->at(0), login.account);
+}
+
+void AccountCoordinatorTest::microsoftLoginCancelDoesNotAddAccount()
+{
+    FakeMicrosoftLogin login;
+    login.account = nullptr;
+    AccountCoordinator coordinator(m_accounts.get(), &login);
+
+    const auto outcome = coordinator.addMicrosoftAccount(nullptr, true);
+
+    QCOMPARE(outcome, AccountCoordinator::AddOutcome::Rejected);
+    QCOMPARE(login.calls, 1);
+    QCOMPARE(m_accounts->addAccountCalls, 0);
+    QCOMPARE(m_accounts->count(), 0);
+}
+
+void AccountCoordinatorTest::offlineLoginStartsSessionAndAddsAccount()
+{
+    m_accounts->validAccount = true;
+    FakeOfflineSession sessions;
+    AccountCoordinator coordinator(m_accounts.get(), nullptr, &sessions);
+    auto account = MinecraftAccount::createOffline(QStringLiteral("OfflinePlayer"));
+
+    const auto outcome = coordinator.beginOfflineLogin(account);
+
+    QCOMPARE(outcome, AccountCoordinator::AddOutcome::AddedAndSetDefault);
+    QCOMPARE(sessions.calls, 1);
+    QCOMPARE(sessions.last, account);
+    QCOMPARE(m_accounts->count(), 1);
+    QCOMPARE(m_accounts->at(0), account);
+}
+
+void AccountCoordinatorTest::offlineLoginDoesNotStartWithoutValidMicrosoftAccount()
+{
+    m_accounts->validAccount = false;
+    FakeOfflineSession sessions;
+    AccountCoordinator coordinator(m_accounts.get(), nullptr, &sessions);
+    auto account = MinecraftAccount::createOffline(QStringLiteral("OfflinePlayer"));
+
+    const auto outcome = coordinator.beginOfflineLogin(account);
+
+    QCOMPARE(outcome, AccountCoordinator::AddOutcome::RejectedMissingMicrosoftAccount);
+    QCOMPARE(sessions.calls, 0);
+    QCOMPARE(m_accounts->addAccountCalls, 0);
 }
 
 QTEST_GUILESS_MAIN(AccountCoordinatorTest)

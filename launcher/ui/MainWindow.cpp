@@ -1720,18 +1720,7 @@ bool MainWindow::requestLaunch(MinecraftInstance* instance, LaunchMode mode)
         return false;
     }
 
-    LaunchCoordinator::LaunchRequest request;
-    request.instance = instance;
-    request.mode = mode;
-    request.parentWidget = this;
-    request.profiler = APPLICATION->profilers().value(instance->settings()->get("Profiler").toString(), nullptr).get();
-
-    const auto outcome = m_launchCoordinator->requestLaunch(request);
-    return LaunchUiHints::handleLaunchOutcome(outcome, [this, instance](const LaunchUiHints::InstanceWindowHint& hint) {
-        if (m_windows != nullptr) {
-            m_windows->showInstanceWindow(instance, hint.page);
-        }
-    });
+    return m_launchCoordinator->launch(instance, mode);
 }
 
 bool MainWindow::requestKill(BaseInstance* instance)

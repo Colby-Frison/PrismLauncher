@@ -47,7 +47,7 @@ bool launchAccepted(LaunchCoordinator::LaunchOutcome outcome);
 /**
  * Single facade-layer ownership for launch outcome handling: log update blocks,
  * invoke onShowWindow when a window is required, return launchAccepted.
- * Used by both Application::launch and MainWindow::requestLaunch.
+ * Used by LaunchCoordinator::launch, which Application and MainWindow call.
  */
 bool handleLaunchOutcome(LaunchCoordinator::LaunchOutcome outcome,
                          const std::function<void(const InstanceWindowHint&)>& onShowWindow);

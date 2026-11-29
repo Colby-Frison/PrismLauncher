@@ -9,6 +9,7 @@
 #include <LaunchController.h>
 #include <LaunchCoordinator.h>
 #include <LaunchMode.h>
+#include <services/LauncherWindows.h>
 #include <minecraft/InstanceServices.h>
 #include <minecraft/MinecraftInstance.h>
 #include <minecraft/auth/MinecraftAccount.h>
@@ -16,6 +17,7 @@
 #include <settings/INISettingsObject.h>
 #include <tools/BaseProfiler.h>
 
+#include <cstdint>
 #include <map>
 #include <memory>
 
@@ -116,6 +118,19 @@ class FakeLaunchExtrasStore : public ILaunchExtrasStore {
     std::map<QString, std::unique_ptr<LaunchController>> m_controllers;
 };
 
+class FakeLauncherWindows : public LauncherWindows {
+   public:
+    QWidget* openInstanceWindow = nullptr;
+    QWidget* mainLauncherWindow = nullptr;
+
+    void showMainWindow() override {}
+    void showInstanceWindow(MinecraftInstance*, const QString&) override {}
+    void showLogWindow() override {}
+    void showGlobalSettings(QWidget*, const QString&) override {}
+    QWidget* instanceWindow(MinecraftInstance*) const override { return openInstanceWindow; }
+    QWidget* mainWindow() const override { return mainLauncherWindow; }
+};
+
 class FakeRunningInstanceCounter : public IRunningInstanceCounter {
    public:
     int addRunningInstanceCalls = 0;
@@ -145,6 +160,8 @@ class LaunchCoordinatorTest : public QObject {
     void killWithControllerAborts();
     void nullInstanceLaunch();
     void nullInstanceKill();
+    void launchParentsDialogsOnTheOpenInstanceWindow();
+    void launchParentsDialogsOnTheMainWindowWhenNoInstanceWindowIsOpen();
 
    private:
     LaunchCoordinator::LaunchRequest baseRequest() const;
@@ -371,6 +388,41 @@ void LaunchCoordinatorTest::nullInstanceKill()
     LaunchCoordinator coordinator(m_extras.get(), m_running.get(), false);
 
     QVERIFY(!coordinator.requestKill(nullptr));
+}
+
+void LaunchCoordinatorTest::launchParentsDialogsOnTheOpenInstanceWindow()
+{
+    // Identity tokens only. launch() stores the pointer and does not dereference it.
+    auto* instanceWindow = reinterpret_cast<QWidget*>(static_cast<uintptr_t>(0x1000));
+    auto* mainWindow = reinterpret_cast<QWidget*>(static_cast<uintptr_t>(0x2000));
+    FakeLauncherWindows windows;
+    windows.openInstanceWindow = instanceWindow;
+    windows.mainLauncherWindow = mainWindow;
+
+    LaunchCoordinator coordinator(m_extras.get(), m_running.get(), false, nullptr, &windows);
+
+    QVERIFY(coordinator.launch(m_instance.get()));
+
+    auto* stored = m_extras->controller(m_instance->id());
+    QVERIFY(stored != nullptr);
+    // Compare addresses. QWidget QCOMPARE calls into the object, and these tokens are not objects.
+    QCOMPARE(reinterpret_cast<uintptr_t>(stored->parentWidget()), reinterpret_cast<uintptr_t>(instanceWindow));
+}
+
+void LaunchCoordinatorTest::launchParentsDialogsOnTheMainWindowWhenNoInstanceWindowIsOpen()
+{
+    auto* mainWindow = reinterpret_cast<QWidget*>(static_cast<uintptr_t>(0x2000));
+    FakeLauncherWindows windows;
+    windows.openInstanceWindow = nullptr;
+    windows.mainLauncherWindow = mainWindow;
+
+    LaunchCoordinator coordinator(m_extras.get(), m_running.get(), false, nullptr, &windows);
+
+    QVERIFY(coordinator.launch(m_instance.get()));
+
+    auto* stored = m_extras->controller(m_instance->id());
+    QVERIFY(stored != nullptr);
+    QCOMPARE(reinterpret_cast<uintptr_t>(stored->parentWidget()), reinterpret_cast<uintptr_t>(mainWindow));
 }
 
 QTEST_GUILESS_MAIN(LaunchCoordinatorTest)

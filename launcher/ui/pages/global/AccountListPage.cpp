@@ -46,7 +46,6 @@
 
 #include "ui/dialogs/ChooseOfflineNameDialog.h"
 #include "ui/dialogs/CustomMessageBox.h"
-#include "ui/dialogs/MSALoginDialog.h"
 
 #include "AccountCoordinator.h"
 #include "Application.h"
@@ -137,9 +136,8 @@ void AccountListPage::listChanged()
 
 void AccountListPage::on_actionAddMicrosoft_triggered()
 {
-    auto account = MSALoginDialog::newAccount(this);
-    if (account && m_accountCoordinator) {
-        m_accountCoordinator->addAccount(account);
+    if (m_accountCoordinator) {
+        m_accountCoordinator->addMicrosoftAccount(this);
     }
 }
 
@@ -162,8 +160,7 @@ void AccountListPage::on_actionAddOffline_triggered()
     }
 
     if (const MinecraftAccountPtr account = MinecraftAccount::createOffline(dialog.getUsername())) {
-        account->login(APPLICATION->authContext())->start();  // The task will complete here.
-        const auto outcome = m_accountCoordinator->addOfflineAccount(account);
+        const auto outcome = m_accountCoordinator->beginOfflineLogin(account);
         if (outcome == AccountCoordinator::AddOutcome::RejectedMissingMicrosoftAccount) {
             QMessageBox::warning(this, tr("Error"),
                                  tr("You must add a Microsoft account that owns Minecraft before you can add an offline account."

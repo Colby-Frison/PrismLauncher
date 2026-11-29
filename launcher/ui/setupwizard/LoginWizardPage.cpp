@@ -1,6 +1,5 @@
 #include "LoginWizardPage.h"
 #include "minecraft/auth/AccountList.h"
-#include "ui/dialogs/MSALoginDialog.h"
 #include "ui_LoginWizardPage.h"
 
 #include "AccountCoordinator.h"
@@ -31,10 +30,10 @@ void LoginWizardPage::retranslate()
 void LoginWizardPage::on_pushButton_clicked()
 {
     wizard()->hide();
-    auto account = MSALoginDialog::newAccount(nullptr);
+    const auto outcome = m_accountCoordinator ? m_accountCoordinator->addMicrosoftAccount(nullptr, true)
+                                              : AccountCoordinator::AddOutcome::Rejected;
     wizard()->show();
-    if (account && m_accountCoordinator) {
-        m_accountCoordinator->addAccount(account, true);
+    if (outcome != AccountCoordinator::AddOutcome::Rejected) {
         if (wizard()->currentId() == wizard()->pageIds().last()) {
             wizard()->accept();
         } else {
