@@ -35,4 +35,9 @@ class LauncherWindows {
     virtual void showInstanceWindow(MinecraftInstance* instance, const QString& page = QString()) = 0;
     virtual void showLogWindow() = 0;
     virtual void showGlobalSettings(QWidget* parent, const QString& page = QString()) = 0;
+
+    /** Already-open instance window, or nullptr when none is open. Does not create a window. */
+    virtual QWidget* instanceWindow(MinecraftInstance* instance) const = 0;
+    /** Main launcher window, used when no instance window is open. */
+    virtual QWidget* mainWindow() const = 0;
 };

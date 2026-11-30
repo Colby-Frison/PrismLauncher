@@ -35,6 +35,7 @@
  */
 
 #include "LaunchController.h"
+#include "AccountCoordinator.h"
 #include "services/LauncherWindows.h"
 #include "Application.h"
 #include "launch/steps/PrintServers.h"
@@ -44,7 +45,6 @@
 #include "net/NetUtils.h"
 #include "ui/InstanceWindow.h"
 #include "ui/dialogs/CustomMessageBox.h"
-#include "ui/dialogs/MSALoginDialog.h"
 #include "ui/dialogs/ProfileSelectDialog.h"
 #include "ui/dialogs/ProfileSetupDialog.h"
 #include "ui/dialogs/ProgressDialog.h"
@@ -344,18 +344,11 @@ bool LaunchController::reauthenticateAccount(const MinecraftAccountPtr& account,
         m_parentWidget, tr("Account refresh failed"), tr("%1. Do you want to reauthenticate this account?").arg(reason),
         QMessageBox::StandardButton::Yes | QMessageBox::StandardButton::No, QMessageBox::StandardButton::Yes);
     if (button == QMessageBox::StandardButton::Yes) {
-        auto* accounts = APPLICATION->accounts();
-        const bool isDefault = accounts->defaultAccount() == account;
         if (account->accountType() == AccountType::MSA) {
-            auto newAccount = MSALoginDialog::newAccount(m_parentWidget);
+            auto newAccount = m_accountCoordinator ? m_accountCoordinator->beginMicrosoftLogin(m_parentWidget) : nullptr;
 
             if (newAccount != nullptr) {
-                accounts->removeAccount(accounts->index(accounts->findAccountByProfileId(account->profileId())));
-                accounts->addAccount(newAccount);
-
-                if (isDefault) {
-                    accounts->setDefaultAccount(newAccount);
-                }
+                m_accountCoordinator->replaceAccount(account, newAccount);
 
                 if (m_accountToUse == account) {
                     m_accountToUse = nullptr;
