@@ -1,11 +1,11 @@
 #include "LoginWizardPage.h"
 #include "minecraft/auth/AccountList.h"
-#include "ui/dialogs/MSALoginDialog.h"
 #include "ui_LoginWizardPage.h"
 
-#include "Application.h"
+#include "AccountCoordinator.h"
 
-LoginWizardPage::LoginWizardPage(QWidget* parent) : BaseWizardPage(parent), ui(new Ui::LoginWizardPage)
+LoginWizardPage::LoginWizardPage(AccountCoordinator* accountCoordinator, QWidget* parent)
+    : BaseWizardPage(parent), m_accountCoordinator(accountCoordinator), ui(new Ui::LoginWizardPage)
 {
     ui->setupUi(this);
 }
@@ -30,11 +30,10 @@ void LoginWizardPage::retranslate()
 void LoginWizardPage::on_pushButton_clicked()
 {
     wizard()->hide();
-    auto account = MSALoginDialog::newAccount(nullptr);
+    const auto outcome = m_accountCoordinator ? m_accountCoordinator->addMicrosoftAccount(nullptr, true)
+                                              : AccountCoordinator::AddOutcome::Rejected;
     wizard()->show();
-    if (account) {
-        APPLICATION->accounts()->addAccount(account);
-        APPLICATION->accounts()->setDefaultAccount(account);
+    if (outcome != AccountCoordinator::AddOutcome::Rejected) {
         if (wizard()->currentId() == wizard()->pageIds().last()) {
             wizard()->accept();
         } else {

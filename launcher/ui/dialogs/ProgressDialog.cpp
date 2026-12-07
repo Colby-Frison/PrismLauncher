@@ -43,6 +43,7 @@
 
 #include "tasks/Task.h"
 
+#include "ui/dialogs/CustomMessageBox.h"
 #include "ui/widgets/SubTaskProgressBar.h"
 
 // map a value in a numeric range of an arbitrary type to between 0 and INT_MAX
@@ -285,4 +286,24 @@ void ProgressDialog::closeEvent(QCloseEvent* e)
     } else {
         QDialog::closeEvent(e);
     }
+}
+
+bool runModalTaskDialog(QWidget* parent, Task* task, const QString& errorTitle, const QString& warningsTitle, const QString& abortLabel)
+{
+    if (!parent || !task) {
+        return false;
+    }
+    QObject::connect(task, &Task::failed, parent, [parent, errorTitle](const QString& reason) {
+        CustomMessageBox::selectable(parent, errorTitle, reason, QMessageBox::Critical)->show();
+    });
+    QObject::connect(task, &Task::succeeded, parent, [parent, task, warningsTitle]() {
+        const QStringList warnings = task->warnings();
+        if (warnings.count()) {
+            CustomMessageBox::selectable(parent, warningsTitle, warnings.join('\n'), QMessageBox::Warning)->show();
+        }
+    });
+    ProgressDialog loadDialog(parent);
+    loadDialog.setSkipButton(true, abortLabel);
+    loadDialog.execWithTask(task);
+    return task->wasSuccessful();
 }

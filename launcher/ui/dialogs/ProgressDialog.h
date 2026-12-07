@@ -99,3 +99,8 @@ class ProgressDialog : public QDialog {
     bool m_is_multi_step = false;
     QHash<QUuid, SubTaskProgressBar*> taskProgress;
 };
+
+/** Show task failure and warnings, then run the task in a progress dialog with an Abort button.
+ *  Titles are already translated by the caller so each window keeps its own translation context.
+ */
+bool runModalTaskDialog(QWidget* parent, Task* task, const QString& errorTitle, const QString& warningsTitle, const QString& abortLabel);
