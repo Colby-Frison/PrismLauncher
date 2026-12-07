@@ -528,7 +528,7 @@ InstanceList::InstListError InstanceList::loadList()
 
     for (auto& id : discoverInstances()) {
         if (existingIds.contains(id)) {
-            // Refresh the catalog entry: fields such as the managed pack can change on disk without a signal.
+            // Refresh the index entry: fields such as the managed pack can change on disk without a signal.
             indexInstance(existingIds.value(id).first);
             existingIds.remove(id);
             qInfo() << "Should keep and soft-reload" << id;
@@ -660,7 +660,7 @@ MinecraftInstance* InstanceList::getInstanceById(const QString& instId) const
         return inst;
     }
     // Callers may pass a UUID instead of the folder id.
-    const auto byUuid = m_catalog.findByUuid(instId);
+    const auto byUuid = m_index.findByUuid(instId);
     if (!byUuid.isEmpty()) {
         return m_instanceById.value(byUuid.first().id, nullptr);
     }
@@ -672,7 +672,7 @@ MinecraftInstance* InstanceList::getInstanceByManagedName(const QString& managed
     if (managedName.isEmpty()) {
         return {};
     }
-    const auto matches = m_catalog.findByManagedPackName(managedName);
+    const auto matches = m_index.findByManagedPackName(managedName);
     if (matches.isEmpty()) {
         return {};
     }
@@ -686,8 +686,8 @@ void InstanceList::indexInstance(MinecraftInstance* inst)
     }
     m_instanceById.insert(inst->id(), inst);
     const auto record = InstanceRecord::fromInstance(*inst);
-    if (!m_catalog.update(record)) {
-        m_catalog.add(record);
+    if (!m_index.update(record)) {
+        m_index.add(record);
     }
 }
 
@@ -699,7 +699,7 @@ void InstanceList::unindexInstance(MinecraftInstance* inst)
     const auto id = inst->id();
     if (m_instanceById.value(id, nullptr) == inst) {
         m_instanceById.remove(id);
-        m_catalog.remove(id);
+        m_index.remove(id);
     }
 }
 
@@ -721,7 +721,7 @@ int InstanceList::getInstIndex(MinecraftInstance* inst) const
 
 void InstanceList::propertiesChanged(MinecraftInstance* inst)
 {
-    // Keep the catalog's secondary indexes (name, icon, ...) current.
+    // Keep the secondary indexes (name, icon, ...) current.
     if (m_instanceById.value(inst->id(), nullptr) == inst) {
         indexInstance(inst);
     }
@@ -976,7 +976,7 @@ void InstanceList::on_InstFolderChanged([[maybe_unused]] const Setting& setting,
         beginRemoveRows(QModelIndex(), 0, count());
         m_instances.erase(m_instances.begin(), m_instances.end());
         m_instanceById.clear();
-        m_catalog.clear();
+        m_index.clear();
         endRemoveRows();
         emit instancesChanged();
     }

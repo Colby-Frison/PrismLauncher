@@ -95,7 +95,7 @@ struct MigrationReport {
  *
  * Phase 3 (incremental filesystem reconciliation) is not implemented here.
  */
-class InstanceCatalog {
+class InstanceIndex {
    public:
     enum class AddResult { Added, InvalidRecord, DuplicateId };
 
@@ -135,7 +135,7 @@ class InstanceCatalog {
 
     QJsonObject toJson() const;
     /// Returns std::nullopt if the document root is unusable; malformed entries are skipped.
-    static std::optional<InstanceCatalog> fromJson(const QJsonObject& root, QString* error = nullptr);
+    static std::optional<InstanceIndex> fromJson(const QJsonObject& root, QString* error = nullptr);
 
     /// Diagnostic: number of operations that visited every record.
     quint64 fullScanCount() const { return m_fullScans; }

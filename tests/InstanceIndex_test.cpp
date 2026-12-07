@@ -29,7 +29,7 @@
 #include <algorithm>
 #include <optional>
 
-#include "InstanceCatalog.h"
+#include "InstanceIndex.h"
 
 namespace {
 
@@ -155,7 +155,7 @@ QStringList idsOf(const QList<InstanceRecord>& records)
         QCOMPARE(a_.totalTimePlayed, e_.totalTimePlayed);                        \
     } while (false)
 
-class InstanceCatalogTest : public QObject {
+class InstanceIndexTest : public QObject {
     Q_OBJECT
 
    private slots:
@@ -165,7 +165,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_getById_returnsCorrectInstanceForExistingId()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         const auto expected = makeRecord("beta");
         catalog.add(makeRecord("alpha"));
         catalog.add(expected);
@@ -180,7 +180,7 @@ class InstanceCatalogTest : public QObject {
     // The code specifies: getById -> std::nullopt, findById -> nullptr for a missing id (no throw).
     void test_getById_returnsNulloptForUnknownId()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("alpha"));
 
         const auto found = catalog.getById("does-not-exist");
@@ -192,7 +192,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_getById_returnsNulloptForEmptyId()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("alpha"));
 
         QVERIFY(!catalog.getById(QString()).has_value());
@@ -201,7 +201,7 @@ class InstanceCatalogTest : public QObject {
     // Lookups after the initial load must not call discovery/loading again, nor visit every record.
     void test_lookups_doNotTriggerScanOrIterateAfterInitialLoad()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         auto source = makeSource(50);
         catalog.migrateFrom(source);
         source.resetCounters();
@@ -223,7 +223,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_findByName_returnsExactlyMatchingInstances()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a", "Survival"));
         catalog.add(makeRecord("b", "Creative"));
         catalog.add(makeRecord("c", "Survival"));
@@ -236,7 +236,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_findByType_returnsExactlyMatchingInstances()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a", {}, "OneSix"));
         catalog.add(makeRecord("b", {}, "Legacy"));
         catalog.add(makeRecord("c", {}, "OneSix"));
@@ -248,7 +248,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_findByUuid_returnsMatchingInstance()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a"));
         catalog.add(makeRecord("b"));
 
@@ -258,7 +258,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_findByManagedPackName_returnsExactlyMatchingInstances()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         auto a = makeRecord("a");
         auto b = makeRecord("b");
         auto c = makeRecord("c");
@@ -276,7 +276,7 @@ class InstanceCatalogTest : public QObject {
     // (otherwise every instance without e.g. a managed pack would "match" the empty name).
     void test_secondaryQueries_withEmptyKey_returnNothing()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeMinimalRecord("bare"));
 
         QVERIFY(catalog.findByName(QString()).isEmpty());
@@ -291,7 +291,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_list_returnsEveryInstanceExactlyOnce()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         const QStringList ids{ "one", "two", "three", "four" };
         for (const auto& id : ids) {
             catalog.add(makeRecord(id));
@@ -309,7 +309,7 @@ class InstanceCatalogTest : public QObject {
     // The code defines list()/ids() order as ascending by id, independent of insertion order.
     void test_list_orderIsAscendingByIdRegardlessOfInsertionOrder()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         for (const auto& id : { "delta", "alpha", "charlie", "bravo" }) {
             catalog.add(makeRecord(id));
         }
@@ -321,7 +321,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_list_onEmptyCatalog_returnsEmptyCollection()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
 
         QVERIFY(catalog.list().isEmpty());
         QVERIFY(catalog.ids().isEmpty());
@@ -335,12 +335,12 @@ class InstanceCatalogTest : public QObject {
 
     void test_add_makesInstanceFindableByIdAndEverySecondaryIndex()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         const auto record = makeRecord("new-one", "Fresh", "OneSix");
 
         const auto result = catalog.add(record);
 
-        QCOMPARE(result, InstanceCatalog::AddResult::Added);
+        QCOMPARE(result, InstanceIndex::AddResult::Added);
         QVERIFY(catalog.contains("new-one"));
         QCOMPARE(idsOf(catalog.findByName("Fresh")), QStringList({ "new-one" }));
         QCOMPARE(idsOf(catalog.findByType("OneSix")), QStringList({ "new-one" }));
@@ -350,7 +350,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_update_changingIndexedFields_removesOldEntriesAndAddsNewOnes()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("x", "Old Name", "OneSix"));
         auto changed = makeRecord("x", "New Name", "Legacy");
         changed.uuid = "uuid-new";
@@ -373,7 +373,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_update_keepsOtherInstancesSharingTheOldKey()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a", "Shared"));
         catalog.add(makeRecord("b", "Shared"));
 
@@ -386,7 +386,7 @@ class InstanceCatalogTest : public QObject {
     // The code specifies: update of an unknown id returns false and does not insert it.
     void test_update_unknownId_returnsFalseAndDoesNotInsert()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
 
         const bool ok = catalog.update(makeRecord("ghost"));
 
@@ -397,7 +397,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_remove_dropsInstanceFromEveryIndexAndFromList()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         const auto doomed = makeRecord("doomed", "Bye");
         catalog.add(makeRecord("keeper"));
         catalog.add(doomed);
@@ -415,7 +415,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_remove_unknownId_returnsFalse()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a"));
 
         QVERIFY(!catalog.remove("nope"));
@@ -425,13 +425,13 @@ class InstanceCatalogTest : public QObject {
     // The code specifies: duplicate ids are rejected (DuplicateId) and the original is kept unchanged.
     void test_add_duplicateId_isRejectedAndOriginalIsUnchanged()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         const auto original = makeRecord("dup", "Original");
         catalog.add(original);
 
         const auto result = catalog.add(makeRecord("dup", "Impostor"));
 
-        QCOMPARE(result, InstanceCatalog::AddResult::DuplicateId);
+        QCOMPARE(result, InstanceIndex::AddResult::DuplicateId);
         QCOMPARE(catalog.size(), qsizetype(1));
         VERIFY_RECORD_FIELDS(*catalog.getById("dup"), original);
         QVERIFY(catalog.findByName("Impostor").isEmpty());
@@ -440,16 +440,16 @@ class InstanceCatalogTest : public QObject {
 
     void test_add_recordWithBlankId_isRejected()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
 
-        QCOMPARE(catalog.add(makeMinimalRecord(QString())), InstanceCatalog::AddResult::InvalidRecord);
-        QCOMPARE(catalog.add(makeMinimalRecord("   ")), InstanceCatalog::AddResult::InvalidRecord);
+        QCOMPARE(catalog.add(makeMinimalRecord(QString())), InstanceIndex::AddResult::InvalidRecord);
+        QCOMPARE(catalog.add(makeMinimalRecord("   ")), InstanceIndex::AddResult::InvalidRecord);
         QVERIFY(catalog.isEmpty());
     }
 
     void test_clear_emptiesPrimaryAndSecondaryIndexes()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a", "Name A"));
 
         catalog.clear();
@@ -465,7 +465,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_nLegacyInstances_producesExactlyNEntries()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         auto source = makeSource(25);
 
         const auto report = catalog.migrateFrom(source);
@@ -479,7 +479,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_preservesEveryFieldOfEveryInstance()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         QList<InstanceRecord> legacy{ makeRecord("a"), makeRecord("b"), makeRecord("c") };
         legacy[1].managedPack = false;  // vary boolean / numeric fields too
         legacy[1].totalTimePlayed = 0;
@@ -499,7 +499,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_isIdempotent_noDuplicatesAndNoDataChanges()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         auto source = makeSource(10);
         catalog.migrateFrom(source);
         const auto afterFirst = catalog.list();
@@ -516,7 +516,7 @@ class InstanceCatalogTest : public QObject {
     // so an existing catalog entry wins over a differing legacy entry with the same id.
     void test_migrate_doesNotOverwriteExistingCatalogEntry()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         const auto existing = makeRecord("shared", "Catalog Version");
         catalog.add(existing);
         FakeLegacySource source;
@@ -531,7 +531,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_emptyLegacyStore_producesEmptyCatalog()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         FakeLegacySource source;
 
         const auto report = catalog.migrateFrom(source);
@@ -544,7 +544,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_instanceWithOptionalFieldsMissing_loadsWithDefaults()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         FakeLegacySource source;
         const auto bare = makeMinimalRecord("bare-bones");
         source.addEntry(bare);
@@ -561,7 +561,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_unicodeAndSpecialCharacters_arePreserved()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         FakeLegacySource source;
         auto r = makeRecord(QStringLiteral("Wörld ✨ 世界 (1)"), QStringLiteral("Créatif — «test» 🚀"));
         r.instanceRoot = QStringLiteral("/fake/ïnstances/Wörld ✨ 世界 (1)");
@@ -581,7 +581,7 @@ class InstanceCatalogTest : public QObject {
     // reported in MigrationReport, and the valid entries still load.
     void test_migrate_corruptLegacyEntry_isSkippedAndValidEntriesStillLoad()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         FakeLegacySource source;
         source.addEntry(makeRecord("good-1"));
         source.addCorruptEntry("corrupt");                                  // unreadable
@@ -603,7 +603,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_migrate_duplicateIdInLegacySource_isLoadedOnce()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         FakeLegacySource source;
         source.addEntry(makeRecord("twice"));
         source.addEntry(makeRecord("twice"));
@@ -619,12 +619,12 @@ class InstanceCatalogTest : public QObject {
     // Optional on-disk form (tested in memory): JSON round trip keeps every field.
     void test_jsonRoundTrip_preservesAllRecordsAndFields()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a"));
         catalog.add(makeMinimalRecord("b"));
         catalog.add(makeRecord(QStringLiteral("ü-ñ-✓"), QStringLiteral("Ünïcödé")));
 
-        const auto restored = InstanceCatalog::fromJson(catalog.toJson());
+        const auto restored = InstanceIndex::fromJson(catalog.toJson());
 
         QVERIFY(restored.has_value());
         QCOMPARE(restored->ids(), catalog.ids());
@@ -636,7 +636,7 @@ class InstanceCatalogTest : public QObject {
 
     void test_fromJson_malformedEntriesAreSkippedValidOnesLoad()
     {
-        InstanceCatalog source;
+        InstanceIndex source;
         source.add(makeRecord("valid"));
         auto root = source.toJson();
         auto instances = root.value("instances").toArray();
@@ -650,7 +650,7 @@ class InstanceCatalogTest : public QObject {
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression("malformed entry"));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression("malformed entry"));
         QTest::ignoreMessage(QtWarningMsg, QRegularExpression("duplicate entry"));
-        const auto restored = InstanceCatalog::fromJson(root);
+        const auto restored = InstanceIndex::fromJson(root);
 
         QVERIFY(restored.has_value());
         QCOMPARE(restored->ids(), QStringList({ "valid" }));
@@ -662,7 +662,7 @@ class InstanceCatalogTest : public QObject {
         QJsonObject root{ { "formatVersion", 999 }, { "instances", QJsonArray() } };
         QString error;
 
-        const auto restored = InstanceCatalog::fromJson(root, &error);
+        const auto restored = InstanceIndex::fromJson(root, &error);
 
         QVERIFY(!restored.has_value());
         QVERIFY(!error.isEmpty());
@@ -675,7 +675,7 @@ class InstanceCatalogTest : public QObject {
     void test_largeCatalog_getById_doesNotScanOrIterate()
     {
         constexpr int count = 10000;
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         auto source = makeSource(count);
         catalog.migrateFrom(source);
         QCOMPARE(catalog.size(), qsizetype(count));
@@ -700,7 +700,7 @@ class InstanceCatalogTest : public QObject {
     void test_largeCatalog_secondaryQueries_doNotIterate()
     {
         constexpr int count = 10000;
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         auto source = makeSource(count);
         catalog.migrateFrom(source);
         const auto scansBefore = catalog.fullScanCount();
@@ -716,7 +716,7 @@ class InstanceCatalogTest : public QObject {
     // Sanity check of the instrumentation itself: full listings DO count as scans.
     void test_fullScanCount_incrementsForListingOperations()
     {
-        InstanceCatalog catalog;
+        InstanceIndex catalog;
         catalog.add(makeRecord("a"));
         const auto before = catalog.fullScanCount();
 
@@ -746,6 +746,6 @@ class InstanceCatalogTest : public QObject {
     }
 };
 
-QTEST_GUILESS_MAIN(InstanceCatalogTest)
+QTEST_GUILESS_MAIN(InstanceIndexTest)
 
-#include "InstanceCatalog_test.moc"
+#include "InstanceIndex_test.moc"

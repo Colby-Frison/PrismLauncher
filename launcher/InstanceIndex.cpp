@@ -15,7 +15,7 @@
  *  along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "InstanceCatalog.h"
+#include "InstanceIndex.h"
 
 #include <QDebug>
 #include <QFileInfo>
@@ -126,10 +126,10 @@ InstanceRecord InstanceRecord::fromInstance(const BaseInstance& inst)
 }
 
 // ---------------------------------------------------------------------------------------------
-// InstanceCatalog
+// InstanceIndex
 // ---------------------------------------------------------------------------------------------
 
-InstanceCatalog::AddResult InstanceCatalog::add(const InstanceRecord& record)
+InstanceIndex::AddResult InstanceIndex::add(const InstanceRecord& record)
 {
     if (!record.isValid()) {
         return AddResult::InvalidRecord;
@@ -142,7 +142,7 @@ InstanceCatalog::AddResult InstanceCatalog::add(const InstanceRecord& record)
     return AddResult::Added;
 }
 
-bool InstanceCatalog::update(const InstanceRecord& record)
+bool InstanceIndex::update(const InstanceRecord& record)
 {
     auto it = m_records.find(record.id);
     if (it == m_records.end()) {
@@ -154,7 +154,7 @@ bool InstanceCatalog::update(const InstanceRecord& record)
     return true;
 }
 
-bool InstanceCatalog::remove(const QString& id)
+bool InstanceIndex::remove(const QString& id)
 {
     auto it = m_records.find(id);
     if (it == m_records.end()) {
@@ -165,7 +165,7 @@ bool InstanceCatalog::remove(const QString& id)
     return true;
 }
 
-void InstanceCatalog::clear()
+void InstanceIndex::clear()
 {
     m_records.clear();
     m_byUuid.clear();
@@ -174,7 +174,7 @@ void InstanceCatalog::clear()
     m_byManagedPackName.clear();
 }
 
-const InstanceRecord* InstanceCatalog::findById(const QString& id) const
+const InstanceRecord* InstanceIndex::findById(const QString& id) const
 {
     auto it = m_records.constFind(id);
     if (it == m_records.constEnd()) {
@@ -183,7 +183,7 @@ const InstanceRecord* InstanceCatalog::findById(const QString& id) const
     return &it.value();
 }
 
-std::optional<InstanceRecord> InstanceCatalog::getById(const QString& id) const
+std::optional<InstanceRecord> InstanceIndex::getById(const QString& id) const
 {
     if (const auto* record = findById(id)) {
         return *record;
@@ -191,39 +191,39 @@ std::optional<InstanceRecord> InstanceCatalog::getById(const QString& id) const
     return std::nullopt;
 }
 
-QList<InstanceRecord> InstanceCatalog::findByUuid(const QString& uuid) const
+QList<InstanceRecord> InstanceIndex::findByUuid(const QString& uuid) const
 {
     return resolve(m_byUuid, uuid);
 }
 
-QList<InstanceRecord> InstanceCatalog::findByName(const QString& name) const
+QList<InstanceRecord> InstanceIndex::findByName(const QString& name) const
 {
     return resolve(m_byName, name);
 }
 
-QList<InstanceRecord> InstanceCatalog::findByType(const QString& type) const
+QList<InstanceRecord> InstanceIndex::findByType(const QString& type) const
 {
     return resolve(m_byType, type);
 }
 
-QList<InstanceRecord> InstanceCatalog::findByManagedPackName(const QString& managedPackName) const
+QList<InstanceRecord> InstanceIndex::findByManagedPackName(const QString& managedPackName) const
 {
     return resolve(m_byManagedPackName, managedPackName);
 }
 
-QList<InstanceRecord> InstanceCatalog::list() const
+QList<InstanceRecord> InstanceIndex::list() const
 {
     ++m_fullScans;
     return m_records.values();  // QMap: ascending id order
 }
 
-QStringList InstanceCatalog::ids() const
+QStringList InstanceIndex::ids() const
 {
     ++m_fullScans;
     return m_records.keys();
 }
 
-MigrationReport InstanceCatalog::migrateFrom(LegacyInstanceSource& source)
+MigrationReport InstanceIndex::migrateFrom(LegacyInstanceSource& source)
 {
     MigrationReport report;
     const QStringList discovered = source.discoverIds();
@@ -258,7 +258,7 @@ MigrationReport InstanceCatalog::migrateFrom(LegacyInstanceSource& source)
     return report;
 }
 
-QJsonObject InstanceCatalog::toJson() const
+QJsonObject InstanceIndex::toJson() const
 {
     ++m_fullScans;
     QJsonArray instances;
@@ -271,9 +271,9 @@ QJsonObject InstanceCatalog::toJson() const
     return root;
 }
 
-std::optional<InstanceCatalog> InstanceCatalog::fromJson(const QJsonObject& root, QString* error)
+std::optional<InstanceIndex> InstanceIndex::fromJson(const QJsonObject& root, QString* error)
 {
-    auto fail = [error](const QString& message) -> std::optional<InstanceCatalog> {
+    auto fail = [error](const QString& message) -> std::optional<InstanceIndex> {
         if (error) {
             *error = message;
         }
@@ -287,7 +287,7 @@ std::optional<InstanceCatalog> InstanceCatalog::fromJson(const QJsonObject& root
         return fail(QStringLiteral("Instance catalog has no 'instances' array"));
     }
 
-    InstanceCatalog catalog;
+    InstanceIndex catalog;
     const QJsonArray instances = root.value("instances").toArray();
     for (const auto& value : instances) {
         auto record = value.isObject() ? InstanceRecord::fromJson(value.toObject()) : std::nullopt;
@@ -302,7 +302,7 @@ std::optional<InstanceCatalog> InstanceCatalog::fromJson(const QJsonObject& root
     return catalog;
 }
 
-void InstanceCatalog::indexRecord(const InstanceRecord& record)
+void InstanceIndex::indexRecord(const InstanceRecord& record)
 {
     insertKey(m_byUuid, record.uuid, record.id);
     insertKey(m_byName, record.name, record.id);
@@ -310,7 +310,7 @@ void InstanceCatalog::indexRecord(const InstanceRecord& record)
     insertKey(m_byManagedPackName, record.managedPackName, record.id);
 }
 
-void InstanceCatalog::unindexRecord(const InstanceRecord& record)
+void InstanceIndex::unindexRecord(const InstanceRecord& record)
 {
     removeKey(m_byUuid, record.uuid, record.id);
     removeKey(m_byName, record.name, record.id);
@@ -318,7 +318,7 @@ void InstanceCatalog::unindexRecord(const InstanceRecord& record)
     removeKey(m_byManagedPackName, record.managedPackName, record.id);
 }
 
-QList<InstanceRecord> InstanceCatalog::resolve(const SecondaryIndex& index, const QString& key) const
+QList<InstanceRecord> InstanceIndex::resolve(const SecondaryIndex& index, const QString& key) const
 {
     QList<InstanceRecord> out;
     if (key.isEmpty()) {
