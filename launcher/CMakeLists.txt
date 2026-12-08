@@ -673,6 +673,8 @@ set(PRISMUPDATER_SOURCES
     net/HeaderProxy.h
     net/RawHeaderProxy.h
 
+    ui/dialogs/CustomMessageBox.cpp
+    ui/dialogs/CustomMessageBox.h
     ui/dialogs/ProgressDialog.cpp
     ui/dialogs/ProgressDialog.h
     ui/widgets/SubTaskProgressBar.h
